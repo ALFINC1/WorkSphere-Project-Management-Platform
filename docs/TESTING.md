@@ -20,6 +20,9 @@ The integration suite uses Supertest and a local MongoDB server. It covers:
 - invitation token generation, duplicate prevention, acceptance, rejection, and expiry/reissue
 - member listing and removal
 - Owner/Admin/Member permission enforcement
+- project CRUD, workspace isolation, search/filter/sort, and date validation
+- project owner/member assignment, role permissions, and workspace member removal constraints
+- project cleanup when a workspace is deleted
 
 Build the responsive client:
 

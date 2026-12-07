@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import ProjectManagement from '../components/ProjectManagement';
 import {
   acceptInvitation,
   createInvitation,
@@ -276,6 +277,14 @@ export default function WorkspaceManagement({ user }) {
                   </form>
                 )}
               </article>
+
+              <ProjectManagement
+                key={selectedId}
+                workspaceId={selectedId}
+                workspaceRole={membership?.role}
+                workspaceMembers={members}
+                user={user}
+              />
 
               <article className="rounded-2xl bg-white p-5 shadow-sm">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">

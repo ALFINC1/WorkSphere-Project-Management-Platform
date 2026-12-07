@@ -64,6 +64,42 @@ Invitation tokens are generated from cryptographically secure random bytes. Only
 
 New workspaces start with one Owner. Ownership transfer is not included.
 
+## Projects
+
+All project routes require authentication and a membership in the specified workspace. Projects are isolated by `workspaceId`; non-members cannot list or retrieve them.
+
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| GET | `/workspaces/:workspaceId/projects` | Workspace member | List projects with optional search, filtering, and sorting |
+| POST | `/workspaces/:workspaceId/projects` | Workspace member | Create project; member becomes owner unless Owner/Admin assigns another workspace member |
+| GET | `/workspaces/:workspaceId/projects/:projectId` | Workspace member | Retrieve project details and assigned members |
+| PATCH | `/workspaces/:workspaceId/projects/:projectId` | Project owner, workspace Owner/Admin | Update project fields or transfer ownership (Owner/Admin only) |
+| DELETE | `/workspaces/:workspaceId/projects/:projectId` | Project owner, workspace Owner/Admin | Delete project |
+| POST | `/workspaces/:workspaceId/projects/:projectId/members` | Project owner, workspace Owner/Admin | Add `{ "memberId": "<workspace-user-id>" }` |
+| DELETE | `/workspaces/:workspaceId/projects/:projectId/members/:memberId` | Project owner, workspace Owner/Admin | Remove an assigned project member |
+
+Project fields: `name`, `description`, `status`, `priority`, `startDate`, `dueDate`, `ownerId`. Dates use `YYYY-MM-DD` or `null`; due dates cannot precede start dates. Status values are `planning`, `active`, `on_hold`, `completed`, and `archived`. Priority values are `low`, `medium`, `high`, and `urgent`.
+
+List query parameters:
+
+- `search`: full-text search across project name and description (maximum 100 characters)
+- `status`, `priority`, `ownerId`: exact filters
+- `sortBy`: `name`, `status`, `priority`, `startDate`, `dueDate`, `createdAt`, or `updatedAt`
+- `order`: `asc` or `desc` (defaults to `updatedAt` descending)
+
+### Project permission matrix
+
+| Capability | Workspace Owner/Admin | Workspace Member |
+|---|---|---|
+| List and view all workspace projects | Yes | Yes |
+| Create a project | Yes | Yes; becomes project owner |
+| Edit/delete any project | Yes | No |
+| Edit/delete owned projects | Yes | Yes |
+| Manage project members | Yes | Owned projects only |
+| Assign any workspace member as project owner | Yes | No |
+
+Assigned project members have read-only access. Only users currently in the workspace can be assigned. Workspace member removal is blocked while that user owns projects; a workspace Owner/Admin must transfer those projects first. Removing a non-owner workspace member also removes their project assignments. Deleting a workspace deletes its projects.
+
 ## Validation and status codes
 
 - `400` validation or business validation error

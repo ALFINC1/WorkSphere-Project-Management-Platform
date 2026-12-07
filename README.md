@@ -12,7 +12,11 @@ Includes MongoDB setup, JWT and rotating refresh-token authentication, bcrypt pa
 
 Includes workspace CRUD, workspace-scoped Owner/Admin/Member permissions, member management, secure expiring invitations, and responsive workspace settings and team interfaces. Invitation links are generated for manual sharing; email delivery is not configured.
 
-Project creation, task management, Kanban boards, advanced notifications, and comments are outside the implemented scope.
+### Module 3: Project management
+
+Includes workspace-scoped project CRUD, status and priority tracking, date ranges, owner and member assignment, access control, and project search/filter/sort.
+
+Task management, Kanban boards, chat, advanced notifications, and comments are outside the implemented scope.
 
 ## Technology
 

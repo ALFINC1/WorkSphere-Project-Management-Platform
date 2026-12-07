@@ -8,6 +8,7 @@ import os from 'os';
 import path from 'path';
 import { createApp } from '../src/app.js';
 import { Invitation } from '../src/modules/workspaces/invitation.model.js';
+import { Project } from '../src/modules/projects/project.model.js';
 import { User } from '../src/modules/users/user.model.js';
 import { signAccessToken } from '../src/services/token.service.js';
 
@@ -224,5 +225,132 @@ describe('Module 2 workspace and team management', () => {
     const invalidToken = await request(app).post('/api/v1/workspaces/invitations/accept')
       .set(withAuth(invitee.token)).send({ token: 'not-a-token' });
     expect(invalidToken.status).toBe(400);
+  });
+});
+
+describe('Module 3 project management', () => {
+  it('creates, filters, searches, sorts, updates, and deletes workspace projects', async () => {
+    const owner = await registerAccount('project-owner@example.com', 'Project Owner');
+    const outsider = await registerAccount('project-outsider@example.com', 'Project Outsider');
+    const createdWorkspace = await request(app).post('/api/v1/workspaces')
+      .set(withAuth(owner.token)).send({ name: 'Project Workspace' });
+    const workspaceId = createdWorkspace.body.data.workspace.id;
+
+    const alpha = await request(app).post(`/api/v1/workspaces/${workspaceId}/projects`)
+      .set(withAuth(owner.token))
+      .send({
+        name: 'Alpha Roadmap',
+        description: 'First roadmap',
+        status: 'active',
+        priority: 'urgent',
+        startDate: '2026-01-01',
+        dueDate: '2026-02-01'
+      });
+    expect(alpha.status).toBe(201);
+    expect(alpha.body.data.project.ownerId.id).toBe(owner.user.id);
+    expect(alpha.body.data.project.status).toBe('active');
+
+    const beta = await request(app).post(`/api/v1/workspaces/${workspaceId}/projects`)
+      .set(withAuth(owner.token)).send({ name: 'Beta Release', status: 'completed', priority: 'low' });
+    expect(beta.status).toBe(201);
+
+    const filtered = await request(app).get(`/api/v1/workspaces/${workspaceId}/projects`)
+      .query({ search: 'Alpha', status: 'active', priority: 'urgent', sortBy: 'name', order: 'asc' })
+      .set(withAuth(owner.token));
+    expect(filtered.status).toBe(200);
+    expect(filtered.body.data.projects.map((project) => project.name)).toEqual(['Alpha Roadmap']);
+
+    const sorted = await request(app).get(`/api/v1/workspaces/${workspaceId}/projects?sortBy=name&order=asc`)
+      .set(withAuth(owner.token));
+    expect(sorted.body.data.projects.map((project) => project.name)).toEqual(['Alpha Roadmap', 'Beta Release']);
+
+    const invalidDates = await request(app).post(`/api/v1/workspaces/${workspaceId}/projects`)
+      .set(withAuth(owner.token)).send({ name: 'Invalid Dates', startDate: '2026-03-01', dueDate: '2026-02-01' });
+    expect(invalidDates.status).toBe(400);
+
+    const forbiddenList = await request(app).get(`/api/v1/workspaces/${workspaceId}/projects`).set(withAuth(outsider.token));
+    expect(forbiddenList.status).toBe(403);
+    expect((await request(app).get(`/api/v1/workspaces/${workspaceId}/projects`)).status).toBe(401);
+
+    const projectId = alpha.body.data.project.id;
+    const updated = await request(app).patch(`/api/v1/workspaces/${workspaceId}/projects/${projectId}`)
+      .set(withAuth(owner.token)).send({ status: 'on_hold', priority: 'high' });
+    expect(updated.status).toBe(200);
+    expect(updated.body.data.project.status).toBe('on_hold');
+    expect((await request(app).get(`/api/v1/workspaces/${workspaceId}/projects/${projectId}`).set(withAuth(outsider.token))).status).toBe(403);
+
+    expect((await request(app).delete(`/api/v1/workspaces/${workspaceId}/projects/${projectId}`)
+      .set(withAuth(owner.token))).status).toBe(200);
+    expect(await Project.exists({ _id: projectId })).toBeNull();
+  });
+
+  it('enforces project ownership, workspace roles, member assignment, and workspace membership cleanup', async () => {
+    const workspaceOwner = await registerAccount('project-ws-owner@example.com', 'Workspace Owner');
+    const workspaceAdmin = await registerAccount('project-ws-admin@example.com', 'Workspace Admin');
+    const projectOwner = await registerAccount('project-member-owner@example.com', 'Project Owner');
+    const projectMember = await registerAccount('project-assigned-member@example.com', 'Project Member');
+    const outsider = await registerAccount('project-nonmember@example.com', 'Project Outsider');
+    const createdWorkspace = await request(app).post('/api/v1/workspaces')
+      .set(withAuth(workspaceOwner.token)).send({ name: 'Project Roles Workspace' });
+    const workspaceId = createdWorkspace.body.data.workspace.id;
+
+    for (const [user, role] of [[workspaceAdmin, 'admin'], [projectOwner, 'member'], [projectMember, 'member']]) {
+      const invitation = await request(app).post(`/api/v1/workspaces/${workspaceId}/invitations`)
+        .set(withAuth(workspaceOwner.token)).send({ email: user.user.email, role });
+      expect(invitation.status).toBe(201);
+      expect((await request(app).post('/api/v1/workspaces/invitations/accept')
+        .set(withAuth(user.token)).send({ token: invitation.body.data.token })).status).toBe(200);
+    }
+
+    const createdProject = await request(app).post(`/api/v1/workspaces/${workspaceId}/projects`)
+      .set(withAuth(projectOwner.token)).send({ name: 'Member-owned Project' });
+    const projectId = createdProject.body.data.project.id;
+    expect(createdProject.body.data.project.ownerId.id).toBe(projectOwner.user.id);
+
+    const added = await request(app).post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/members`)
+      .set(withAuth(projectOwner.token)).send({ memberId: projectMember.user.id });
+    expect(added.status).toBe(201);
+    expect(added.body.data.project.members.map((person) => person.id)).toContain(projectMember.user.id);
+
+    expect((await request(app).patch(`/api/v1/workspaces/${workspaceId}/projects/${projectId}`)
+      .set(withAuth(projectMember.token)).send({ status: 'active' })).status).toBe(403);
+    expect((await request(app).post(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/members`)
+      .set(withAuth(projectOwner.token)).send({ memberId: outsider.user.id })).status).toBe(400);
+
+    const blockedRemoval = await request(app).delete(`/api/v1/workspaces/${workspaceId}/members/${projectOwner.user.id}`)
+      .set(withAuth(workspaceOwner.token));
+    expect(blockedRemoval.status).toBe(409);
+
+    expect((await request(app).patch(`/api/v1/workspaces/${workspaceId}/projects/${projectId}`)
+      .set(withAuth(projectOwner.token)).send({ ownerId: workspaceAdmin.user.id })).status).toBe(403);
+
+    const adminUpdate = await request(app).patch(`/api/v1/workspaces/${workspaceId}/projects/${projectId}`)
+      .set(withAuth(workspaceAdmin.token)).send({ status: 'active', ownerId: workspaceAdmin.user.id });
+    expect(adminUpdate.status).toBe(200);
+    expect(adminUpdate.body.data.project.ownerId.id).toBe(workspaceAdmin.user.id);
+    expect(adminUpdate.body.data.project.members.map((person) => person.id)).not.toContain(workspaceAdmin.user.id);
+
+    expect((await request(app).delete(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/members/${projectMember.user.id}`)
+      .set(withAuth(projectOwner.token))).status).toBe(403);
+    expect((await request(app).delete(`/api/v1/workspaces/${workspaceId}/projects/${projectId}/members/${projectMember.user.id}`)
+      .set(withAuth(workspaceAdmin.token))).status).toBe(200);
+
+    const removed = await request(app).delete(`/api/v1/workspaces/${workspaceId}/members/${projectOwner.user.id}`)
+      .set(withAuth(workspaceOwner.token));
+    expect(removed.status).toBe(200);
+    expect((await request(app).get(`/api/v1/workspaces/${workspaceId}/projects`).set(withAuth(projectOwner.token))).status).toBe(403);
+  });
+
+  it('removes project records when the owning workspace is deleted', async () => {
+    const owner = await registerAccount('project-delete-owner@example.com', 'Delete Owner');
+    const createdWorkspace = await request(app).post('/api/v1/workspaces')
+      .set(withAuth(owner.token)).send({ name: 'Cascade Workspace' });
+    const workspaceId = createdWorkspace.body.data.workspace.id;
+    const createdProject = await request(app).post(`/api/v1/workspaces/${workspaceId}/projects`)
+      .set(withAuth(owner.token)).send({ name: 'Cascade Project' });
+    const projectId = createdProject.body.data.project.id;
+
+    expect((await request(app).delete(`/api/v1/workspaces/${workspaceId}`).set(withAuth(owner.token))).status).toBe(200);
+    expect(await Project.exists({ _id: projectId })).toBeNull();
   });
 });

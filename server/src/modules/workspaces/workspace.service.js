@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { AppError } from '../../errors/AppError.js';
 import { env } from '../../config/env.js';
 import { hashToken } from '../../services/token.service.js';
+import { Project } from '../projects/project.model.js';
 import { User } from '../users/user.model.js';
 import { Invitation } from './invitation.model.js';
 import { Workspace } from './workspace.model.js';
@@ -69,7 +70,10 @@ export const updateWorkspace = async (workspaceId, userId, payload) => {
 export const deleteWorkspace = async (workspaceId, userId) => {
   const { workspace, membership } = await getMembership(workspaceId, userId);
   requireRole(membership, ['owner']);
-  await Invitation.deleteMany({ workspaceId: workspace._id });
+  await Promise.all([
+    Invitation.deleteMany({ workspaceId: workspace._id }),
+    Project.deleteMany({ workspaceId: workspace._id })
+  ]);
   await workspace.deleteOne();
 };
 
@@ -86,6 +90,9 @@ export const removeMember = async (workspaceId, userId, memberId) => {
   if (target.role === 'owner') throw new AppError('The workspace owner cannot be removed', 400);
   if (membership.role === 'admin' && target.role !== 'member') throw new AppError('Forbidden', 403);
   requireRole(membership, ['owner', 'admin']);
+  const ownedProject = await Project.exists({ workspaceId: workspace._id, ownerId: memberId });
+  if (ownedProject) throw new AppError('Transfer project ownership before removing this member', 409);
+  await Project.updateMany({ workspaceId: workspace._id }, { $pull: { members: memberId } });
   workspace.members = workspace.members.filter((member) => member.userId.toString() !== memberId);
   await workspace.save();
 };
@@ -210,3 +217,5 @@ export const rejectInvitation = async (token, user) => {
   );
   if (result.modifiedCount !== 1) throw new AppError('This invitation is no longer pending', 409);
 };
+
+export { getMembership as getWorkspaceMembership };
