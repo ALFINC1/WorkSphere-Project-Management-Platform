@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 const Field = ({ label, error, ...props }) => (
@@ -16,13 +16,14 @@ const getError = (error) => error.response?.data?.errors?.map((item) => item.mes
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const submit = async (event) => {
     event.preventDefault();
     setError(''); setLoading(true);
-    try { await login(form); navigate('/dashboard'); }
+    try { await login(form); navigate(location.state?.from || '/dashboard', { replace: true }); }
     catch (err) { setError(getError(err)); }
     finally { setLoading(false); }
   };
@@ -38,7 +39,7 @@ export function LoginPage() {
         <button disabled={loading} className="mt-6 w-full rounded-lg bg-indigo-600 px-4 py-2.5 font-semibold text-white disabled:opacity-60">
           {loading ? 'Signing in...' : 'Sign in'}
         </button>
-        <p className="mt-5 text-center text-sm text-slate-600">New to WorkSphere? <Link className="font-semibold text-indigo-600" to="/register">Create account</Link></p>
+        <p className="mt-5 text-center text-sm text-slate-600">New to WorkSphere? <Link className="font-semibold text-indigo-600" to="/register" state={location.state}>Create account</Link></p>
       </form>
     </main>
   );
@@ -47,13 +48,14 @@ export function LoginPage() {
 export function RegisterPage() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [form, setForm] = useState({ fullName: '', email: '', password: '', passwordConfirmation: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const submit = async (event) => {
     event.preventDefault();
     setError(''); setLoading(true);
-    try { await register(form); navigate('/dashboard'); }
+    try { await register(form); navigate(location.state?.from || '/dashboard', { replace: true }); }
     catch (err) { setError(getError(err)); }
     finally { setLoading(false); }
   };
@@ -71,7 +73,7 @@ export function RegisterPage() {
         <button disabled={loading} className="mt-6 w-full rounded-lg bg-indigo-600 px-4 py-2.5 font-semibold text-white disabled:opacity-60">
           {loading ? 'Creating account...' : 'Create account'}
         </button>
-        <p className="mt-5 text-center text-sm text-slate-600">Already have an account? <Link className="font-semibold text-indigo-600" to="/login">Sign in</Link></p>
+        <p className="mt-5 text-center text-sm text-slate-600">Already have an account? <Link className="font-semibold text-indigo-600" to="/login" state={location.state}>Sign in</Link></p>
       </form>
     </main>
   );

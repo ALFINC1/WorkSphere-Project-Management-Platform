@@ -2,11 +2,17 @@
 
 Team Project Management and Collaboration Platform.
 
-## Module 1 Scope
+## Implemented Modules
 
-This implementation includes project foundation, MongoDB setup, JWT and rotating refresh-token authentication, bcrypt passwords, protected profile APIs, role middleware, a responsive React authentication UI, and authenticated Socket.IO connection support.
+### Module 1: Foundation and authentication
 
-Workspace, project, task, Kanban, notification, and comment features are intentionally outside this module.
+Includes MongoDB setup, JWT and rotating refresh-token authentication, bcrypt passwords, protected profile APIs, role middleware, a responsive React authentication UI, and authenticated Socket.IO connection support.
+
+### Module 2: Workspace and team management
+
+Includes workspace CRUD, workspace-scoped Owner/Admin/Member permissions, member management, secure expiring invitations, and responsive workspace settings and team interfaces. Invitation links are generated for manual sharing; email delivery is not configured.
+
+Project creation, task management, Kanban boards, advanced notifications, and comments are outside the implemented scope.
 
 ## Technology
 

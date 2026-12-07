@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import WorkspaceManagement from './WorkspaceManagement';
 
 export default function Dashboard() {
   const { user, logout, updateProfile } = useAuth();
@@ -17,7 +18,7 @@ export default function Dashboard() {
         <h1 className="text-xl font-bold text-indigo-700">WorkSphere</h1>
         <button onClick={logout} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-50">Logout</button>
       </header>
-      <section className="mx-auto max-w-5xl px-4 py-8">
+      <section className="mx-auto max-w-6xl px-4 py-8">
         <div className="rounded-2xl bg-white p-6 shadow-sm">
           <p className="text-sm font-semibold uppercase tracking-wide text-indigo-600">Dashboard</p>
           <h2 className="mt-2 text-3xl font-bold">Welcome, {user.fullName}</h2>
@@ -39,6 +40,7 @@ export default function Dashboard() {
             </div>
           )}
         </div>
+        <WorkspaceManagement user={user} />
       </section>
     </main>
   );
